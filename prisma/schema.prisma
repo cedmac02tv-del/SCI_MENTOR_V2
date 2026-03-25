@@ -1,0 +1,247 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+model Utilisateur {
+  id         Int      @id @default(autoincrement())
+  email      String   @unique
+  nom        String?
+  role       String   @default("admin") // admin, comptable, lecteur
+  created_at DateTime @default(now())
+  updated_at DateTime @updatedAt
+  audit_logs AuditLog[]
+}
+
+model ParametresSCI {
+  id                      Int      @id @default(autoincrement())
+  nom                     String
+  siren                   String?
+  siret                   String?
+  adresse_siege           String?
+  numero_tva              String?
+  assujetti_tva           Boolean  @default(true)
+  rib_iban                String?
+  rib_bic                 String?
+  logo_url                String?
+  mentions_legales        String?
+  created_at              DateTime @default(now())
+  updated_at              DateTime @updatedAt
+}
+
+model Bien {
+  id                Int      @id @default(autoincrement())
+  nom               String
+  type_bien         String   // habitation, commercial, mixte
+  adresse           String
+  surface_m2        Float?
+  surface_local     Float?
+  surface_depot     Float?
+  valeur_acquisition Float?
+  date_acquisition  DateTime?
+  ref_cadastrale    String?
+  description       String?
+  photos            String[] // urls supabase storage
+  rendement_brut    Float?
+  archived          Boolean  @default(false)
+  created_at        DateTime @default(now())
+  updated_at        DateTime @updatedAt
+  baux              Bail[]
+  charges           Charge[]
+}
+
+model Locataire {
+  id                Int      @id @default(autoincrement())
+  nom               String   // raison sociale ou nom propre
+  adresse           String?
+  telephone         String?
+  siret             String?
+  email             String?
+  forme_juridique   String?
+  representant_nom  String?
+  representant_fonction String?
+  notes             String?
+  archived          Boolean  @default(false)
+  created_at        DateTime @default(now())
+  updated_at        DateTime @updatedAt
+  baux              Bail[]
+}
+
+model Bail {
+  id                Int      @id @default(autoincrement())
+  bien_id           Int
+  locataire_id      Int
+  type_bail         String   @default("habitation") // habitation, commercial, professionnel
+  date_debut        DateTime
+  date_fin          DateTime?
+  depot_garantie    Float    @default(0)
+  taux_tva          Float    @default(20)
+  iban              String?
+  mandat_sepa       String?
+  actif             Boolean  @default(true)
+  created_at        DateTime @default(now())
+  updated_at        DateTime @updatedAt
+  
+  bien              Bien      @relation(fields: [bien_id], references: [id], onDelete: Cascade)
+  locataire         Locataire @relation(fields: [locataire_id], references: [id], onDelete: Cascade)
+  composantes       BailComposante[]
+  loyers            Loyer[]
+}
+
+model BailComposante {
+  id                Int      @id @default(autoincrement())
+  bail_id           Int
+  nom               String   // ex: Loyer Local, Loyer Dépôt, Provision Charges
+  montant_ht        Float
+  est_indexe        Boolean  @default(true)
+  indice_base       Float?
+  actif             Boolean  @default(true)
+  created_at        DateTime @default(now())
+  updated_at        DateTime @updatedAt
+  
+  bail              Bail     @relation(fields: [bail_id], references: [id], onDelete: Cascade)
+  loyer_lignes      LoyerLigne[]
+  revisions         HistoriqueRevision[]
+}
+
+model Loyer {
+  id                Int      @id @default(autoincrement())
+  bail_id           Int
+  periode           DateTime // Le mois concerné
+  montant_ht        Float
+  montant_tva       Float
+  montant_ttc       Float
+  statut            String   @default("a_payer") // a_payer, partiel, paye
+  date_paiement_complet DateTime?
+  est_provisoire    Boolean  @default(false)
+  created_at        DateTime @default(now())
+  updated_at        DateTime @updatedAt
+  
+  bail              Bail     @relation(fields: [bail_id], references: [id], onDelete: Cascade)
+  lignes            LoyerLigne[]
+  facture           Facture?
+  ecritures         EcritureComptable[]
+}
+
+model LoyerLigne {
+  id                Int      @id @default(autoincrement())
+  loyer_id          Int
+  composante_id     Int
+  designation       String
+  montant_ht        Float
+  taux_tva          Float
+  montant_tva       Float
+  created_at        DateTime @default(now())
+  updated_at        DateTime @updatedAt
+  
+  loyer             Loyer          @relation(fields: [loyer_id], references: [id], onDelete: Cascade)
+  composante        BailComposante @relation(fields: [composante_id], references: [id], onDelete: Cascade)
+}
+
+model Facture {
+  id                Int      @id @default(autoincrement())
+  numero            String   @unique // ex: 12-26
+  loyer_id          Int      @unique
+  date_emission     DateTime @default(now())
+  date_echeance     DateTime?
+  envoyee_le        DateTime?
+  relance_count     Int      @default(0)
+  montant_ht        Float
+  montant_tva       Float
+  montant_ttc       Float
+  fichier_pdf       String?  // chemin Supabase Storage
+  statut            String   @default("generee")
+  created_at        DateTime @default(now())
+  updated_at        DateTime @updatedAt
+  
+  loyer             Loyer    @relation(fields: [loyer_id], references: [id], onDelete: Cascade)
+  ecritures         EcritureComptable[]
+}
+
+model Charge {
+  id                Int      @id @default(autoincrement())
+  date              DateTime
+  categorie         String
+  description       String?
+  montant_ht        Float
+  taux_tva          Float    @default(20)
+  montant_ttc       Float
+  fournisseur       String?
+  numero_facture    String?
+  justificatif_url  String?  // chemin Supabase Storage
+  deductible_2072   Boolean  @default(true)
+  ligne_2072        String?
+  bien_id           Int?
+  est_recurrente    Boolean  @default(false)
+  frequence         String?  // mensuel, annuel
+  created_at        DateTime @default(now())
+  updated_at        DateTime @updatedAt
+  
+  bien              Bien?    @relation(fields: [bien_id], references: [id], onDelete: SetNull)
+  ecritures         EcritureComptable[]
+}
+
+model EcritureComptable {
+  id                Int      @id @default(autoincrement())
+  date              DateTime @default(now())
+  numero_piece      String?
+  libelle           String
+  compte_debit      String
+  compte_credit     String
+  montant           Float
+  type_operation    String   // loyer, charge, tva, banque
+  type_reference    String   // facture, loyer, charge
+  facture_id        Int?
+  loyer_id          Int?
+  charge_id         Int?
+  created_at        DateTime @default(now())
+  updated_at        DateTime @updatedAt
+  
+  facture           Facture? @relation(fields: [facture_id], references: [id], onDelete: SetNull)
+  loyer             Loyer?   @relation(fields: [loyer_id], references: [id], onDelete: SetNull)
+  charge            Charge?  @relation(fields: [charge_id], references: [id], onDelete: SetNull)
+}
+
+model HistoriqueRevision {
+  id                Int      @id @default(autoincrement())
+  composante_id     Int
+  loyer_id          Int?
+  date_revision     DateTime @default(now())
+  ancien_montant    Float
+  nouveau_montant   Float
+  indice_reference  String?  // ILC, ILAT, IRL
+  valeur_indice     Float?
+  trimestre_indice  Int?
+  annee_indice      Int?
+  est_provisoire    Boolean  @default(false)
+  created_at        DateTime @default(now())
+  updated_at        DateTime @updatedAt
+  
+  composante        BailComposante @relation(fields: [composante_id], references: [id], onDelete: Cascade)
+}
+
+model Alerte {
+  id                Int      @id @default(autoincrement())
+  type              String   // impaye, echeance, bail_fin, etc.
+  message           String
+  lue               Boolean  @default(false)
+  lien              String?
+  created_at        DateTime @default(now())
+}
+
+model AuditLog {
+  id                Int      @id @default(autoincrement())
+  user_id           Int?
+  action            String   // create, update, delete
+  entite            String   // Bien, Loyer, Charge
+  entite_id         Int
+  details           String?  // details JSON
+  created_at        DateTime @default(now())
+  
+  utilisateur       Utilisateur? @relation(fields: [user_id], references: [id], onDelete: SetNull)
+}
