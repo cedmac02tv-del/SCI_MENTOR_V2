@@ -48,16 +48,26 @@ export function LocataireForm({ initialData }: { initialData?: any }) {
     setLoading(true)
     try {
       if (initialData?.id) {
-        await updateLocataire(initialData.id, values)
-        toast.success("Locataire mis à jour")
+        const res = await updateLocataire(initialData.id, values)
+        if (res.success) {
+          toast.success("Locataire mis à jour")
+          router.push("/locataires")
+          router.refresh()
+        } else {
+          toast.error(res.error || "Erreur lors de la mise à jour")
+        }
       } else {
-        await createLocataire(values)
-        toast.success("Locataire ajouté avec succès")
+        const res = await createLocataire(values)
+        if (res.success) {
+          toast.success("Locataire ajouté avec succès")
+          router.push("/locataires")
+          router.refresh()
+        } else {
+          toast.error(res.error || "Erreur lors de la création")
+        }
       }
-      router.push("/locataires")
-      router.refresh()
     } catch (error) {
-      toast.error("Erreur lors de l'enregistrement")
+      toast.error("Une erreur inattendue est survenue")
     } finally {
       setLoading(false)
     }

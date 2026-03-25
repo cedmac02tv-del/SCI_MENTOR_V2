@@ -65,16 +65,26 @@ export function BienForm({ initialData }: { initialData?: any }) {
     console.log(values)
     try {
       if (initialData?.id) {
-        await updateBien(initialData.id, values)
-        toast.success("Bien mis à jour avec succès")
+        const res = await updateBien(initialData.id, values)
+        if (res.success) {
+          toast.success("Bien mis à jour avec succès")
+          router.push("/biens")
+          router.refresh()
+        } else {
+          toast.error(res.error || "Erreur lors de la mise à jour")
+        }
       } else {
-        await createBien(values)
-        toast.success("Bien ajouté avec succès")
+        const res = await createBien(values)
+        if (res.success) {
+          toast.success("Bien ajouté avec succès")
+          router.push("/biens")
+          router.refresh()
+        } else {
+          toast.error(res.error || "Erreur lors de la création")
+        }
       }
-      router.push("/biens")
-      router.refresh()
     } catch (error) {
-      toast.error("Erreur lors de l'enregistrement")
+      toast.error("Une erreur inattendue est survenue")
     } finally {
       setLoading(false)
     }

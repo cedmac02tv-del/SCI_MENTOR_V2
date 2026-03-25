@@ -15,8 +15,7 @@ export const navigation = [
   { name: "Locataires", href: "/locataires", icon: Users },
   { name: "Baux", href: "/baux", icon: FileText },
   { name: "Loyers", href: "/loyers", icon: CreditCard },
-  { name: "Charges", href: "/charges", icon: FileSpreadsheet },
-  { name: "Comptabilité", href: "/comptabilite", icon: BookOpenText },
+  { name: "Comptabilité", href: "/compta", icon: BookOpenText },
 ]
 
 export const bottomNavItems = [

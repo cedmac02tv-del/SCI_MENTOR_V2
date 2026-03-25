@@ -54,12 +54,16 @@ export function EcritureForm({ biens }: { biens: any[] }) {
     setLoading(true)
     try {
       const data = { ...values, bien_id: values.bien_id === 'none' ? undefined : values.bien_id }
-      await createEcriture(data)
-      toast.success("Opération enregistrée")
-      router.push("/compta")
-      router.refresh()
+      const res = await createEcriture(data)
+      if (res.success) {
+        toast.success("Opération enregistrée")
+        router.push("/compta")
+        router.refresh()
+      } else {
+        toast.error(res.error || "Erreur lors de l'enregistrement")
+      }
     } catch (error) {
-      toast.error("Erreur lors de l'enregistrement")
+      toast.error("Une erreur inattendue est survenue")
     } finally {
       setLoading(false)
     }

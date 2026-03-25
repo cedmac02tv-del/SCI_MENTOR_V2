@@ -114,16 +114,26 @@ export function BailForm({
     setLoading(true)
     try {
       if (initialData?.id) {
-        await updateBail(initialData.id, values)
-        toast.success("Bail mis à jour")
+        const res = await updateBail(initialData.id, values)
+        if (res.success) {
+          toast.success("Bail mis à jour")
+          router.push("/baux")
+          router.refresh()
+        } else {
+          toast.error(res.error || "Erreur lors de la mise à jour")
+        }
       } else {
-        await createBail(values)
-        toast.success("Bail créé avec succès")
+        const res = await createBail(values)
+        if (res.success) {
+          toast.success("Bail créé avec succès")
+          router.push("/baux")
+          router.refresh()
+        } else {
+          toast.error(res.error || "Erreur lors de la création")
+        }
       }
-      router.push("/baux")
-      router.refresh()
     } catch (error) {
-      toast.error("Erreur lors de l'enregistrement")
+      toast.error("Une erreur inattendue est survenue")
     } finally {
       setLoading(false)
     }
